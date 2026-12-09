@@ -3,8 +3,9 @@ name: digest
 on:
   schedule:
     # Two UTC times per slot cover daylight saving; digest.py sends only at the right local hour.
-    - cron: "30 11 * * *"   # daily 7:30 Boston (EDT)
-    - cron: "30 12 * * *"   # daily 7:30 Boston (EST)
+    # Daily minute is :05 so it never shares a cron string with the Friday weekly slots.
+    - cron: "5 22 * * *"    # daily 18:05 Boston (EDT)
+    - cron: "5 23 * * *"    # daily 18:05 Boston (EST)
     - cron: "0 21 * * 5"    # weekly Fri 17:00 Boston (EDT)
     - cron: "0 22 * * 5"    # weekly Fri 17:00 Boston (EST)
   workflow_dispatch:

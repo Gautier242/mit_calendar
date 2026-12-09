@@ -1,6 +1,6 @@
 {
   "timezone": "America/New_York",
-  "daily_hour": 7,
+  "daily_hour": 18,
   "weekly_hour": 17,
   "filters": {
     "include_keywords": [],

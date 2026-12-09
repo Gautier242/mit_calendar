@@ -118,11 +118,14 @@ class FetchTests(unittest.TestCase):
 
 
 class GuardTests(unittest.TestCase):
-    def test_daily_runs_only_at_local_7(self):
-        winter = datetime(2026, 12, 9, 12, 30, tzinfo=ZoneInfo("UTC"))  # 7:30 EST
-        wrong = datetime(2026, 12, 9, 11, 30, tzinfo=ZoneInfo("UTC"))  # 6:30 EST
-        self.assertTrue(digest.guard_ok("daily", winter, TZ, {"daily_hour": 7, "weekly_hour": 17}))
-        self.assertFalse(digest.guard_ok("daily", wrong, TZ, {"daily_hour": 7, "weekly_hour": 17}))
+    def test_daily_runs_only_at_local_18(self):
+        winter = datetime(2026, 12, 9, 23, 5, tzinfo=ZoneInfo("UTC"))  # 18:05 EST
+        summer = datetime(2026, 7, 9, 22, 5, tzinfo=ZoneInfo("UTC"))  # 18:05 EDT
+        wrong = datetime(2026, 12, 9, 22, 5, tzinfo=ZoneInfo("UTC"))  # 17:05 EST
+        cfg = {"daily_hour": 18, "weekly_hour": 17}
+        self.assertTrue(digest.guard_ok("daily", winter, TZ, cfg))
+        self.assertTrue(digest.guard_ok("daily", summer, TZ, cfg))
+        self.assertFalse(digest.guard_ok("daily", wrong, TZ, cfg))
 
     def test_weekly_only_friday_17(self):
         fri = datetime(2026, 12, 11, 22, 0, tzinfo=ZoneInfo("UTC"))  # Fri 17:00 EST
@@ -133,18 +136,21 @@ class GuardTests(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
-    CFG = {"timezone": "America/New_York", "daily_hour": 7, "weekly_hour": 17, "filters": {}}
+    CFG = {"timezone": "America/New_York", "daily_hour": 18, "weekly_hour": 17, "filters": {}}
 
-    def test_daily_sends_and_writes_site_json(self):
+    def test_daily_sends_tomorrows_events_and_writes_site_json(self):
         sent, written = [], {}
 
         def get(url):
-            return {"events": [raw("Talk", "2026-12-09")], "page": {"current": 1, "total": 1}}
+            return {"events": [raw("Today talk", "2026-12-09"), raw("Tomorrow talk", "2026-12-10")],
+                    "page": {"current": 1, "total": 1}}
 
-        now = datetime(2026, 12, 9, 12, 30, tzinfo=ZoneInfo("UTC"))
+        now = datetime(2026, 12, 9, 23, 5, tzinfo=ZoneInfo("UTC"))  # Wed 18:05 Boston
         digest.run("daily", now, self.CFG, get, sent.append, lambda d: written.update(d), force=False)
         self.assertEqual(len(sent), 1)
-        self.assertIn("Talk", sent[0])
+        self.assertIn("Tomorrow talk", sent[0])
+        self.assertNotIn("Today talk", sent[0])
+        self.assertIn("jeudi 10 décembre", sent[0])
         self.assertIn("events", written)
 
     def test_guard_blocks_send_but_force_overrides(self):
@@ -165,7 +171,7 @@ class RunTests(unittest.TestCase):
         def get(url):
             raise OSError("down")
 
-        now = datetime(2026, 12, 9, 12, 30, tzinfo=ZoneInfo("UTC"))
+        now = datetime(2026, 12, 9, 23, 5, tzinfo=ZoneInfo("UTC"))
         with self.assertRaises(OSError):
             digest.run("daily", now, self.CFG, get, sent.append, lambda d: None, force=False)
         self.assertEqual(sent, [])

@@ -185,8 +185,8 @@ def run(mode, now, cfg, get, send, write_site, force=False):
     horizon = 14
     all_events = apply_filters(normalize(fetch_events(today, horizon + 8, get), today, today + timedelta(days=horizon + 7), tz), flt)
     if mode == "daily":
-        todays = [e for e in all_events if e["start"].date() == today]
-        text = format_daily(todays, today)
+        tomorrow = today + timedelta(days=1)  # sent the evening before
+        text = format_daily([e for e in all_events if e["start"].date() == tomorrow], tomorrow)
     else:
         monday = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
         week = [e for e in all_events if monday <= e["start"].date() <= monday + timedelta(days=6)]
