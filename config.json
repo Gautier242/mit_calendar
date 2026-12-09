@@ -1,0 +1,10 @@
+{
+  "timezone": "America/New_York",
+  "daily_hour": 7,
+  "weekly_hour": 17,
+  "filters": {
+    "include_keywords": [],
+    "exclude_keywords": [],
+    "exclude_categories": []
+  }
+}

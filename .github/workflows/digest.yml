@@ -1,0 +1,60 @@
+name: digest
+
+on:
+  schedule:
+    # Two UTC times per slot cover daylight saving; digest.py sends only at the right local hour.
+    - cron: "30 11 * * *"   # daily 7:30 Boston (EDT)
+    - cron: "30 12 * * *"   # daily 7:30 Boston (EST)
+    - cron: "0 21 * * 5"    # weekly Fri 17:00 Boston (EDT)
+    - cron: "0 22 * * 5"    # weekly Fri 17:00 Boston (EST)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily or weekly (manual run ignores the time guard)"
+        type: choice
+        options: [daily, weekly]
+        default: daily
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests
+        run: python3 test_digest.py
+      - name: Build digest and send to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          if [ -n "$INPUT_MODE" ]; then
+            python3 digest.py "$INPUT_MODE" --force
+          elif [ "$SCHEDULE" = "0 21 * * 5" ] || [ "$SCHEDULE" = "0 22 * * 5" ]; then
+            python3 digest.py weekly
+          else
+            python3 digest.py daily
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4

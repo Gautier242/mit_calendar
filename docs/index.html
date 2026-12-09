@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>MIT cette semaine</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafaf7;--fg:#1c1c1a;--mut:#6b6b66;--line:#dcdcd4;--acc:#a31f34}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ececE6;--mut:#9a9a92;--line:#33332f;--acc:#ff7a8c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 20px;font-size:.9rem}
+select{font:inherit;padding:6px 8px;margin-bottom:16px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+h2{font-size:1rem;margin:28px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line);text-transform:capitalize}
+.ev{padding:10px 0;border-bottom:1px solid var(--line)}
+.t{color:var(--mut);font-variant-numeric:tabular-nums}
+.ev a{color:var(--acc);text-decoration:none;font-weight:600}
+.ev a:hover,.ev a:focus-visible{text-decoration:underline}
+.m{color:var(--mut);font-size:.85rem}
+.empty{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>MIT : événements des 14 prochains jours</h1>
+<p class="sub" id="sub">Chargement…</p>
+<label for="cat" class="m">Catégorie </label>
+<select id="cat"><option value="">Toutes</option></select>
+<div id="list" aria-live="polite"></div>
+</main>
+<script>
+"use strict";
+const list = document.getElementById("list"), sub = document.getElementById("sub"), sel = document.getElementById("cat");
+let events = [];
+const okUrl = u => typeof u === "string" && /^https?:\/\//.test(u);
+const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"});
+const fmtTime = e => e.all_day ? "toute la journée" : new Date(e.start).toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit", timeZone:"America/New_York"}).toLowerCase().replace(" ", "");
+function el(tag, cls, text){ const n = document.createElement(tag); if(cls) n.className = cls; if(text != null) n.textContent = text; return n; }
+function render(){
+  list.replaceChildren();
+  const cat = sel.value, shown = events.filter(e => !cat || e.category === cat);
+  if(!shown.length){ list.append(el("p","empty","Aucun événement.")); return; }
+  let last = "";
+  for(const e of shown){
+    const day = e.start.slice(0,10);
+    if(day !== last){ list.append(el("h2",null,fmtDay(day))); last = day; }
+    const row = el("div","ev");
+    row.append(el("span","t",fmtTime(e) + "  "));
+    const link = okUrl(e.ticket_url) ? e.ticket_url : (okUrl(e.url) ? e.url : null);
+    if(link){ const a = el("a",null,e.title); a.href = link; a.rel = "noopener noreferrer"; row.append(a); }
+    else row.append(el("strong",null,e.title));
+    const meta = [e.place, e.free ? "gratuit" : "", e.category].filter(Boolean).join(" | ");
+    if(meta) row.append(el("div","m",meta));
+    list.append(row);
+  }
+}
+fetch("events.json").then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  events = d.events || [];
+  sub.textContent = "Mis à jour le " + new Date(d.generated).toLocaleString("fr-FR", {timeZone:"America/New_York"}) + " (heure de Boston). " + events.length + " événements.";
+  for(const c of [...new Set(events.map(e => e.category))].sort()){ const o = el("option",null,c); o.value = c; sel.append(o); }
+  render();
+}).catch(() => { sub.textContent = "Impossible de charger les événements."; });
+sel.addEventListener("change", render);
+</script>
+</body>
+</html>
